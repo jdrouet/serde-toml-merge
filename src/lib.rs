@@ -95,13 +95,18 @@ impl Merger {
         }
     }
 
-    /// Merges `other` into `value` in place.
+    /// Merges `other` into `value` in place. On error `value` is left unchanged.
     pub fn merge_into_table(
         &self,
         value: &mut Map<String, Value>,
         other: Map<String, Value>,
     ) -> Result<(), Error> {
-        self.merge_into_table_inner(value, other, "$")
+        // ponytail: clones the whole table per call so an error leaves it intact,
+        // switch to a check-then-merge pass if that shows up in profiles
+        let mut merged = value.clone();
+        self.merge_into_table_inner(&mut merged, other, "$")?;
+        *value = merged;
+        Ok(())
     }
 
     fn merge_into_table_inner(
@@ -131,7 +136,7 @@ pub fn merge_tables(
     Ok(value)
 }
 
-/// Merges `other` into `value` in place.
+/// Merges `other` into `value` in place. On error `value` is left unchanged.
 pub fn merge_into_table(
     value: &mut Map<String, Value>,
     other: Map<String, Value>,
@@ -255,6 +260,34 @@ missing = true
         let mut value = first;
         crate::merge_into_table(&mut value, second).unwrap();
         assert_eq!(value, expected);
+    }
+
+    fn assert_unchanged_on_error(original: &str, other: &str, path: &str) {
+        let original = original.parse::<toml::Table>().unwrap();
+        let other = other.parse::<toml::Table>().unwrap();
+
+        let mut t = original.clone();
+        let err = crate::merge_into_table(&mut t, other.clone()).unwrap_err();
+        assert_eq!(err.path, path);
+        assert_eq!(t, original);
+
+        let err = Merger::new().merge_into_table(&mut t, other).unwrap_err();
+        assert_eq!(err.path, path);
+        assert_eq!(t, original);
+    }
+
+    #[test]
+    fn merge_into_table_unchanged_on_top_level_error() {
+        assert_unchanged_on_error("a = 1\nb = true", "a = 2\nb = 42", "$.b");
+    }
+
+    #[test]
+    fn merge_into_table_unchanged_on_nested_error() {
+        assert_unchanged_on_error(
+            "[foo]\nbar = \"x\"\nbaz = 1",
+            "[foo]\nbar = \"y\"\nbaz = true",
+            "$.foo.baz",
+        );
     }
 
     #[test]
