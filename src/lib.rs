@@ -1,17 +1,23 @@
 #![doc = include_str!("../readme.md")]
+#![warn(missing_docs)]
 
 use std::fmt;
 use toml::map::Map;
 use toml::Value;
 
+/// Returned when two values at the same path have incompatible types.
 #[derive(Debug, PartialEq)]
 pub struct Error {
+    /// Where the conflict is, like `$.foo.bar`.
     pub path: String,
+    /// Type name of the value already in place.
     pub expected: &'static str,
+    /// Type name of the incoming value that did not match.
     pub existing: &'static str,
 }
 
 impl Error {
+    /// Builds an error from the conflict path and the two type names.
     pub fn new(path: String, expected: &'static str, existing: &'static str) -> Self {
         Self {
             path,
@@ -33,10 +39,10 @@ impl fmt::Display for Error {
     }
 }
 
-/// Configuration for merging behavior
+/// Merge settings. Arrays are concatenated by default, `with_replace_arrays(true)`
+/// makes the incoming array replace the existing one, at any depth.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Merger {
-    /// Whether to replace arrays completely or extend them (by default) for backward compatibility
     replace_arrays: bool,
 }
 
@@ -49,6 +55,7 @@ impl Merger {
         }
     }
 
+    /// Whether incoming arrays replace existing ones.
     #[must_use]
     pub const fn replace_arrays(&self) -> bool {
         self.replace_arrays
@@ -61,6 +68,7 @@ impl Merger {
         self
     }
 
+    /// Merges `other` into `value` and returns the result.
     pub fn merge(&self, value: Value, other: Value) -> Result<Value, Error> {
         self.merge_inner(value, other, "$")
     }
@@ -87,6 +95,7 @@ impl Merger {
         }
     }
 
+    /// Merges `other` into `value` in place.
     pub fn merge_into_table(
         &self,
         value: &mut Map<String, Value>,
@@ -114,7 +123,6 @@ impl Merger {
 }
 
 /// Merges two toml tables into a single one.
-///
 pub fn merge_tables(
     mut value: Map<String, Value>,
     other: Map<String, Value>,
@@ -123,7 +131,7 @@ pub fn merge_tables(
     Ok(value)
 }
 
-/// Merges two toml tables into a single one.
+/// Merges `other` into `value` in place.
 pub fn merge_into_table(
     value: &mut Map<String, Value>,
     other: Map<String, Value>,
