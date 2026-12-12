@@ -33,28 +33,94 @@ impl fmt::Display for Error {
     }
 }
 
-fn merge_into_table_inner(
-    value: &mut Map<String, Value>,
-    other: Map<String, Value>,
-    path: &str,
-) -> Result<(), Error> {
-    for (name, inner) in other {
-        if let Some(existing) = value.remove(&name) {
-            let inner_path = format!("{path}.{name}");
-            value.insert(name, merge_inner(existing, inner, &inner_path)?);
-        } else {
-            value.insert(name, inner);
+/// Configuration for merging behavior
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Merger {
+    /// Whether to replace arrays completely or extend them (by default) for backward compatibility
+    replace_arrays: bool,
+}
+
+impl Merger {
+    /// Create a new Merger with default settings
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn replace_arrays(&self) -> bool {
+        self.replace_arrays
+    }
+
+    pub fn set_replace_arrays(&mut self, value: bool) {
+        self.replace_arrays = value
+    }
+
+    /// Set whether arrays should be replaced or extended
+    pub fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
+        self.replace_arrays = replace_arrays;
+        self
+    }
+
+    pub fn merge(&self, value: Value, other: Value) -> Result<Value, Error> {
+        self.merge_inner(value, other, "$")
+    }
+
+    fn merge_inner(&self, value: Value, other: Value, path: &str) -> Result<Value, Error> {
+        match (value, other) {
+            (Value::String(_), Value::String(inner)) => Ok(Value::String(inner)),
+            (Value::Integer(_), Value::Integer(inner)) => Ok(Value::Integer(inner)),
+            (Value::Float(_), Value::Float(inner)) => Ok(Value::Float(inner)),
+            (Value::Boolean(_), Value::Boolean(inner)) => Ok(Value::Boolean(inner)),
+            (Value::Datetime(_), Value::Datetime(inner)) => Ok(Value::Datetime(inner)),
+            (Value::Array(_), Value::Array(inner)) if self.replace_arrays => {
+                Ok(Value::Array(inner))
+            }
+            (Value::Array(mut existing), Value::Array(inner)) if !self.replace_arrays => {
+                existing.extend(inner);
+                Ok(Value::Array(existing))
+            }
+            (Value::Table(mut existing), Value::Table(inner)) => {
+                self.merge_into_table_inner(&mut existing, inner, path)?;
+                Ok(Value::Table(existing))
+            }
+            (v, o) => Err(Error::new(path.to_owned(), v.type_str(), o.type_str())),
         }
     }
-    Ok(())
+
+    pub fn merge_tables(
+        &self,
+        value: &mut Map<String, Value>,
+        other: Map<String, Value>,
+    ) -> Result<(), Error> {
+        self.merge_into_table_inner(value, other, "$")?;
+        Ok(())
+    }
+
+    fn merge_into_table_inner(
+        &self,
+        value: &mut Map<String, Value>,
+        other: Map<String, Value>,
+        path: &str,
+    ) -> Result<(), Error> {
+        for (name, inner) in other {
+            if let Some(existing) = value.remove(&name) {
+                let inner_path = format!("{path}.{name}");
+                value.insert(name, self.merge_inner(existing, inner, &inner_path)?);
+            } else {
+                value.insert(name, inner);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Merges two toml tables into a single one.
+///
 pub fn merge_tables(
     mut value: Map<String, Value>,
     other: Map<String, Value>,
 ) -> Result<Map<String, Value>, Error> {
-    merge_into_table_inner(&mut value, other, "$")?;
+    let merger = Merger::new();
+    merger.merge_tables(&mut value, other)?;
     Ok(value)
 }
 
@@ -63,36 +129,19 @@ pub fn merge_into_table(
     value: &mut Map<String, Value>,
     other: Map<String, Value>,
 ) -> Result<(), Error> {
-    merge_into_table_inner(value, other, "$")
-}
-
-fn merge_inner(value: Value, other: Value, path: &str) -> Result<Value, Error> {
-    match (value, other) {
-        (Value::String(_), Value::String(inner)) => Ok(Value::String(inner)),
-        (Value::Integer(_), Value::Integer(inner)) => Ok(Value::Integer(inner)),
-        (Value::Float(_), Value::Float(inner)) => Ok(Value::Float(inner)),
-        (Value::Boolean(_), Value::Boolean(inner)) => Ok(Value::Boolean(inner)),
-        (Value::Datetime(_), Value::Datetime(inner)) => Ok(Value::Datetime(inner)),
-        (Value::Array(mut existing), Value::Array(inner)) => {
-            existing.extend(inner);
-            Ok(Value::Array(existing))
-        }
-        (Value::Table(mut existing), Value::Table(inner)) => {
-            merge_into_table_inner(&mut existing, inner, path)?;
-            Ok(Value::Table(existing))
-        }
-        (v, o) => Err(Error::new(path.to_owned(), v.type_str(), o.type_str())),
-    }
+    let merger = Merger::new();
+    merger.merge_tables(value, other)
 }
 
 /// Merges two toml values into a single one.
 pub fn merge(value: Value, other: Value) -> Result<Value, Error> {
-    merge_inner(value, other, "$")
+    let merger = Merger::new();
+    merger.merge(value, other)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{merge, Error};
+    use crate::{merge, Error, Merger};
 
     macro_rules! should_fail {
         ($first: expr, $second: expr) => {
@@ -106,17 +155,20 @@ mod tests {
     }
 
     macro_rules! should_match {
-        ($first: expr, $second: expr, $result: expr) => {
-            should_match!($first, $second, $result,)
+        ($first: expr, $second: expr, $result: expr $(,)?) => {
+            should_match!($first, $second, $result, false)
         };
-        ($first: expr, $second: expr, $result: expr,) => {
+        ($first: expr, $second: expr, $result: expr, $replace_arrays: expr $(,)?) => {
             let first = $first.parse::<toml::Table>().unwrap();
             let second = $second.parse::<toml::Table>().unwrap();
             let result = $result.parse::<toml::Table>().unwrap();
-            assert_eq!(merge(first.into(), second.into()).unwrap(), result.into());
+            let merger = Merger::new().with_replace_arrays($replace_arrays);
+            assert_eq!(
+                merger.merge(first.into(), second.into()).unwrap(),
+                result.into()
+            );
         };
     }
-
     #[test]
     fn with_basic() {
         should_match!(
@@ -143,12 +195,23 @@ missing = true
     }
 
     #[test]
-    fn with_array() {
+    fn with_array_merged() {
         should_match!(
             r#"foo = ["a", "b"]"#,
             r#"foo = ["c", "d"]"#,
-            r#"foo = ["a", "b", "c", "d"]"#,
+            r#"foo = ["a", "b", "c", "d"]"#
         );
+    }
+
+    #[test]
+    fn with_array_replaced() {
+        should_match!(
+            r#"foo = ["a", "b"]"#,
+            r#"foo = ["c", "d"]"#,
+            r#"foo = ["c", "d"]"#,
+            true
+        );
+        should_match!(r#"foo = ["a", "b"]"#, r#"foo = []"#, r#"foo = []"#, true);
     }
 
     #[test]
@@ -166,7 +229,7 @@ missing = true
             [foo]
             bar = "baz"
             hello = "world"
-        "#,
+        "#
         );
     }
 
