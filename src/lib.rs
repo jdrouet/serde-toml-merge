@@ -42,17 +42,20 @@ pub struct Merger {
 
 impl Merger {
     /// Create a new Merger with default settings
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             replace_arrays: false,
         }
     }
 
+    #[must_use]
     pub const fn replace_arrays(&self) -> bool {
         self.replace_arrays
     }
 
     /// Set whether arrays should be replaced or extended
+    #[must_use]
     pub const fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
         self.replace_arrays = replace_arrays;
         self
