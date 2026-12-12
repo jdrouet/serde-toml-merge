@@ -1,6 +1,16 @@
 name: testing and coverage
 
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -11,22 +21,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt,clippy
-    
+
+      - uses: Swatinem/rust-cache@v2
+
       - name: run lint
         run: cargo fmt --check
 
       - name: run code check with clippy
-        uses: giraffate/clippy-action@v1
-        if: ${{ github.event_name == 'pull_request' }}
-        with:
-          clippy_flags: -- -Dwarnings
-          fail_on_error: true
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          reporter: 'github-pr-review'
-
-      - name: run code check with clippy
-        if: ${{ github.event_name != 'pull_request' }}
-        run: cargo clippy --tests -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
