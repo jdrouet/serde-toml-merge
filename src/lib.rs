@@ -42,16 +42,18 @@ pub struct Merger {
 
 impl Merger {
     /// Create a new Merger with default settings
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            replace_arrays: false,
+        }
     }
 
-    pub fn replace_arrays(&self) -> bool {
+    pub const fn replace_arrays(&self) -> bool {
         self.replace_arrays
     }
 
     /// Set whether arrays should be replaced or extended
-    pub fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
+    pub const fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
         self.replace_arrays = replace_arrays;
         self
     }
@@ -134,6 +136,13 @@ pub fn merge(value: Value, other: Value) -> Result<Value, Error> {
 #[cfg(test)]
 mod tests {
     use crate::{merge, Error, Merger};
+
+    #[test]
+    fn const_merger() {
+        const M: Merger = Merger::new().with_replace_arrays(true);
+        assert!(M.replace_arrays());
+        assert!(!Merger::default().replace_arrays());
+    }
 
     macro_rules! should_fail {
         ($first: expr, $second: expr) => {
