@@ -45,3 +45,24 @@ missing = true
     assert_eq!(merge(first.into(), second.into()).unwrap(), expected.into());
 }
 ```
+
+### Replacing arrays
+
+By default arrays are concatenated. Use a `Merger` to make the incoming array replace the existing one.
+
+```rust
+use serde_toml_merge::Merger;
+use toml::Table;
+
+fn main() {
+    let first = r#"foo = ["a"]"#.parse::<Table>().unwrap();
+    let second = r#"foo = ["b"]"#.parse::<Table>().unwrap();
+    let expected = r#"foo = ["b"]"#.parse::<Table>().unwrap();
+
+    let merger = Merger::new().with_replace_arrays(true);
+    assert_eq!(
+        merger.merge(first.into(), second.into()).unwrap(),
+        expected.into()
+    );
+}
+```
