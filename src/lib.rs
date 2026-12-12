@@ -57,7 +57,7 @@ impl Merger {
 
     /// Whether incoming arrays replace existing ones.
     #[must_use]
-    pub const fn replace_arrays(&self) -> bool {
+    pub const fn replace_arrays(self) -> bool {
         self.replace_arrays
     }
 
