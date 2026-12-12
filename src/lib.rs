@@ -156,10 +156,7 @@ mod tests {
     }
 
     macro_rules! should_fail {
-        ($first: expr, $second: expr) => {
-            should_fail!($first, $second,)
-        };
-        ($first: expr, $second: expr,) => {{
+        ($first: expr, $second: expr $(,)?) => {{
             let first = $first.parse::<toml::Table>().unwrap();
             let second = $second.parse::<toml::Table>().unwrap();
             merge(first.into(), second.into()).unwrap_err()
@@ -168,15 +165,17 @@ mod tests {
 
     macro_rules! should_match {
         ($first: expr, $second: expr, $result: expr $(,)?) => {
-            should_match!($first, $second, $result, false)
-        };
-        ($first: expr, $second: expr, $result: expr, $replace_arrays: expr $(,)?) => {
             let first = $first.parse::<toml::Table>().unwrap();
             let second = $second.parse::<toml::Table>().unwrap();
             let result = $result.parse::<toml::Table>().unwrap();
-            let merger = Merger::new().with_replace_arrays($replace_arrays);
+            assert_eq!(merge(first.into(), second.into()).unwrap(), result.into());
+        };
+        ($first: expr, $second: expr, $result: expr, $merger: expr $(,)?) => {
+            let first = $first.parse::<toml::Table>().unwrap();
+            let second = $second.parse::<toml::Table>().unwrap();
+            let result = $result.parse::<toml::Table>().unwrap();
             assert_eq!(
-                merger.merge(first.into(), second.into()).unwrap(),
+                $merger.merge(first.into(), second.into()).unwrap(),
                 result.into()
             );
         };
@@ -221,9 +220,41 @@ missing = true
             r#"foo = ["a", "b"]"#,
             r#"foo = ["c", "d"]"#,
             r#"foo = ["c", "d"]"#,
-            true
+            Merger::new().with_replace_arrays(true)
         );
-        should_match!(r#"foo = ["a", "b"]"#, r#"foo = []"#, r#"foo = []"#, true);
+        should_match!(
+            r#"foo = ["a", "b"]"#,
+            r#"foo = []"#,
+            r#"foo = []"#,
+            Merger::new().with_replace_arrays(true)
+        );
+    }
+
+    #[test]
+    fn with_nested_array_replaced() {
+        let mut first = "[foo]\nbar = [1, 2]".parse::<toml::Table>().unwrap();
+        let second = "[foo]\nbar = [3]".parse::<toml::Table>().unwrap();
+        Merger::new()
+            .with_replace_arrays(true)
+            .merge_into_table(&mut first, second)
+            .unwrap();
+        assert_eq!(first, "[foo]\nbar = [3]".parse::<toml::Table>().unwrap());
+    }
+
+    #[test]
+    fn free_table_functions() {
+        let first = "a = [1]\n[foo]\nbar = [1]".parse::<toml::Table>().unwrap();
+        let second = "a = [2]\n[foo]\nbar = [2]".parse::<toml::Table>().unwrap();
+        let expected = "a = [1, 2]\n[foo]\nbar = [1, 2]"
+            .parse::<toml::Table>()
+            .unwrap();
+        assert_eq!(
+            crate::merge_tables(first.clone(), second.clone()).unwrap(),
+            expected
+        );
+        let mut value = first;
+        crate::merge_into_table(&mut value, second).unwrap();
+        assert_eq!(value, expected);
     }
 
     #[test]
