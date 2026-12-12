@@ -82,13 +82,12 @@ impl Merger {
         }
     }
 
-    pub fn merge_tables(
+    pub fn merge_into_table(
         &self,
         value: &mut Map<String, Value>,
         other: Map<String, Value>,
     ) -> Result<(), Error> {
-        self.merge_into_table_inner(value, other, "$")?;
-        Ok(())
+        self.merge_into_table_inner(value, other, "$")
     }
 
     fn merge_into_table_inner(
@@ -115,8 +114,7 @@ pub fn merge_tables(
     mut value: Map<String, Value>,
     other: Map<String, Value>,
 ) -> Result<Map<String, Value>, Error> {
-    let merger = Merger::new();
-    merger.merge_tables(&mut value, other)?;
+    Merger::new().merge_into_table(&mut value, other)?;
     Ok(value)
 }
 
@@ -125,14 +123,12 @@ pub fn merge_into_table(
     value: &mut Map<String, Value>,
     other: Map<String, Value>,
 ) -> Result<(), Error> {
-    let merger = Merger::new();
-    merger.merge_tables(value, other)
+    Merger::new().merge_into_table(value, other)
 }
 
 /// Merges two toml values into a single one.
 pub fn merge(value: Value, other: Value) -> Result<Value, Error> {
-    let merger = Merger::new();
-    merger.merge(value, other)
+    Merger::new().merge(value, other)
 }
 
 #[cfg(test)]
