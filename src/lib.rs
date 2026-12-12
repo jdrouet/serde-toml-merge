@@ -50,10 +50,6 @@ impl Merger {
         self.replace_arrays
     }
 
-    pub fn set_replace_arrays(&mut self, value: bool) {
-        self.replace_arrays = value
-    }
-
     /// Set whether arrays should be replaced or extended
     pub fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
         self.replace_arrays = replace_arrays;
