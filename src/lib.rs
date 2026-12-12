@@ -17,7 +17,7 @@ pub struct Error {
 }
 
 impl Error {
-    /// Builds an error from the conflict path and the two type names.
+    /// Builds an error from the conflict path, the existing type and the incoming type.
     pub fn new(path: String, expected: &'static str, existing: &'static str) -> Self {
         Self {
             path,
@@ -47,7 +47,7 @@ pub struct Merger {
 }
 
 impl Merger {
-    /// Create a new Merger with default settings
+    /// Creates a `Merger` that concatenates arrays.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -61,7 +61,7 @@ impl Merger {
         self.replace_arrays
     }
 
-    /// Set whether arrays should be replaced or extended
+    /// Sets whether incoming arrays replace existing ones.
     #[must_use]
     pub const fn with_replace_arrays(mut self, replace_arrays: bool) -> Self {
         self.replace_arrays = replace_arrays;
