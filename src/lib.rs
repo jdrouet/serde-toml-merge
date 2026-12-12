@@ -74,7 +74,7 @@ impl Merger {
             (Value::Array(_), Value::Array(inner)) if self.replace_arrays => {
                 Ok(Value::Array(inner))
             }
-            (Value::Array(mut existing), Value::Array(inner)) if !self.replace_arrays => {
+            (Value::Array(mut existing), Value::Array(inner)) => {
                 existing.extend(inner);
                 Ok(Value::Array(existing))
             }
