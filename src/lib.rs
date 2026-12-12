@@ -132,7 +132,7 @@ pub fn merge_tables(
     mut value: Map<String, Value>,
     other: Map<String, Value>,
 ) -> Result<Map<String, Value>, Error> {
-    Merger::new().merge_into_table(&mut value, other)?;
+    Merger::new().merge_into_table_inner(&mut value, other, "$")?;
     Ok(value)
 }
 
